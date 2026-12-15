@@ -53,6 +53,16 @@ async function askRange(question: string, fallback: { min: number; max: number }
   }
 }
 
+async function askHours(question: string, fallback: number[]): Promise<number[]> {
+  for (;;) {
+    const hours = (await ask(question, fallback.join(", "))).split(/[\s,]+/).filter(Boolean).map(Number);
+    if (hours.length > 0 && hours.every((h) => Number.isInteger(h) && h >= 0 && h <= 23)) {
+      return [...new Set(hours)].sort((a, b) => a - b);
+    }
+    console.log("  Use whole hours from 0 to 23, for example 8, 12, 16, 20.");
+  }
+}
+
 console.log(current ? `Updating ${PREFERENCES_FILE}\n` : "First-time setup. Press Enter to accept a suggestion in [brackets].\n");
 
 const cityName = await ask("Home city", current?.homeCity.name);
@@ -76,6 +86,7 @@ const stopPenaltyPctOfUsual = await askNumber("Penalty per stop, as % of the rou
 const dealPercentile = await askNumber("A deal must be in the cheapest N% of the route's fares. N", base.dealPercentile);
 const minHistoryDays = await askNumber("Days of price history a route needs before it is trusted", base.minHistoryDays);
 const renotifyDropPct = await askNumber("Notify again about a deal when it gets this % cheaper", base.renotifyDropPct);
+const scanHours = await askHours("Scan at these hours, local time (comma separated)", base.scanHours);
 const followedDestinations = await askAirports("Destinations to always check (comma separated)", base.followedDestinations, true);
 
 rl.close();
@@ -92,5 +103,7 @@ await savePreferences({
   minHistoryDays,
   historyLookbackDays: base.historyLookbackDays,
   renotifyDropPct,
+  scanHours,
 });
 console.log(`\nSaved to ${PREFERENCES_FILE}`);
+console.log("If the schedule is installed, run npm run schedule:install again to apply new scan times.");
