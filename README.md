@@ -130,3 +130,7 @@ src/lib/
 ```bash
 npm run typecheck
 ```
+
+## License
+
+[MIT](LICENSE)

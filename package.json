@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Local AI agent that watches flight prices and finds genuinely good deals",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
