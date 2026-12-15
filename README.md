@@ -9,7 +9,7 @@ It answers questions like:
 
 It is a personal, local tool: your preferences, cache and API keys stay on your machine. Clone it and run setup with your own home city and rules.
 
-> **Status:** early. The agent finds deals, judges them against price history, saves everything to a local SQLite database, and sends a macOS notification for each new deal. Running on a schedule is next (see [Roadmap](#roadmap)).
+> **Status:** early but complete end to end: the agent scans on a schedule, judges deals against price history, saves everything to a local SQLite database, and sends a macOS notification for each new deal.
 
 ## How it works
 
@@ -104,6 +104,27 @@ To check notifications work on your Mac (macOS may ask for permission the first 
 npm run notify:test
 ```
 
+## Scheduled scans
+
+Install the schedule once, from a clone in a permanent folder (the schedule points at this folder):
+
+```bash
+npm run schedule:install
+```
+
+Scans run at 08:00, 12:00, 16:00 and 20:00 local time by default (change them in `npm run setup`, then run `schedule:install` again). If the Mac is asleep at a scan time, the scan runs once when it wakes; if it is shut down, that scan is skipped. A scheduled scan waits up to 2 minutes for the network after waking, and sends a notification if it fails.
+
+macOS may show a "Background Items Added" notice the first time; the job appears under System Settings > General > Login Items & Extensions.
+
+| Command | What it does |
+|---|---|
+| `npm run schedule:install` | Install or update the schedule |
+| `npm run schedule:status` | Show whether it is installed, the next scan, and recent runs |
+| `npm run schedule:run-now` | Start a scheduled scan now, exactly as launchd would |
+| `npm run schedule:uninstall` | Remove the schedule |
+
+Logs go to `~/Library/Logs/flight-price-hunter/scan.log` (also visible in Console.app). If you move the project folder or switch Node versions, run `schedule:install` again.
+
 ## Where your data lives
 
 | File | Contents |
@@ -127,6 +148,7 @@ scripts/
   setup.ts                 interactive preferences setup
   run-agent.ts             runs one scan, prints the result and notifies
   test-notification.ts     sends a test notification
+  schedule.ts              install, remove and inspect the launchd schedule
 drizzle/                   SQL migrations (generated)
 src/db/
   schema.ts                database tables
@@ -139,6 +161,7 @@ src/lib/
   scan.ts                  runs the agent, logs the run and sends alerts
   alerts.ts                decides which picks to notify about
   notifier.ts              macOS notifications (terminal-notifier or built-in)
+  schedule.ts              launchd job definition and launchctl helpers
   pricing.ts               percentiles, effective price, month helpers
   geo.ts                   airport lookup, great-circle distance, distance tiers
   transfers.ts             ground transfer lookup with web search and cache
@@ -156,7 +179,7 @@ src/lib/
 2. ~~Local SQLite database (Drizzle): store fares, runs and transfers~~
 3. ~~Price history: judge deals against prices seen over time, not just the current snapshot~~
 4. ~~Native macOS notifications for new deals, without repeats~~
-5. Scheduled scans with launchd
+5. ~~Scheduled scans with launchd~~
 6. Maybe: a menu bar app
 
 ## Development
