@@ -11,15 +11,20 @@
   "scripts": {
     "setup": "tsx scripts/setup.ts",
     "agent": "tsx scripts/run-agent.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
+    "@libsql/client": "^0.18.0",
     "ai": "^7.1.5",
+    "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16",
     "typescript": "^5"
   }

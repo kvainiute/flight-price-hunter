@@ -1,7 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { z } from "zod";
+import { APP_DIR, PREFERENCES_FILE } from "./paths";
 
 export const TierSchema = z.enum(["short", "medium", "long"]);
 export type Tier = z.infer<typeof TierSchema>;
@@ -38,8 +37,7 @@ export const DEFAULT_PREFERENCES: Omit<Preferences, "homeCity" | "origins"> = {
   followedDestinations: [],
 };
 
-export const APP_DIR = path.join(os.homedir(), "Library", "Application Support", "flight-price-hunter");
-export const PREFERENCES_FILE = path.join(APP_DIR, "preferences.json");
+export { PREFERENCES_FILE };
 
 export async function loadPreferences(): Promise<Preferences> {
   let raw: string;
