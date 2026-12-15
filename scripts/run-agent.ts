@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
-const { runAgent } = await import("../src/lib/agent/agent");
+const { runScan } = await import("../src/lib/scan");
 const { loadPreferences } = await import("../src/lib/preferences");
 const { isSampleMode } = await import("../src/lib/travelpayouts/client");
 
@@ -12,7 +12,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
 }
 if (isSampleMode()) console.log("No TRAVELPAYOUTS_TOKEN: using made-up sample fares.\n");
 
-const run = await runAgent(await loadPreferences());
+const run = await runScan(await loadPreferences());
 
 console.log("Tool calls:");
 for (const call of run.toolCalls) console.log(`  step ${call.step}: ${call.tool} ${JSON.stringify(call.input)}`);
@@ -26,6 +26,6 @@ for (const [i, p] of run.result.picks.entries()) {
 }
 
 console.log(
-  `\nRun: ${run.steps} steps, ${run.inputTokens} in / ${run.outputTokens} out tokens, ` +
+  `\nRun #${run.runId}: ${run.steps} steps, ${run.inputTokens} in / ${run.outputTokens} out tokens, ` +
     `stopped by ${run.stoppedBy}, ${(run.durationMs / 1000).toFixed(1)}s`,
 );

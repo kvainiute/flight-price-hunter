@@ -5,6 +5,7 @@ import type { Preferences } from "../preferences";
 import { monthsAhead } from "../pricing";
 import { createTools } from "./tools";
 
+export const AGENT_MODEL = "claude-haiku-5-5";
 const MAX_STEPS = 15;
 const MAX_TOTAL_TOKENS = 200_000;
 
@@ -67,7 +68,7 @@ export async function runAgent(prefs: Preferences, now = new Date()): Promise<Ag
   const { tools, options } = createTools(prefs, now);
 
   const agent = new ToolLoopAgent({
-    model: anthropic("claude-haiku-5-5"),
+    model: anthropic(AGENT_MODEL),
     instructions: INSTRUCTIONS,
     tools,
     stopWhen: [isStepCount(MAX_STEPS), tokenBudgetSpent],
