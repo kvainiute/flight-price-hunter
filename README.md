@@ -51,7 +51,7 @@ You get one notification per new deal (at most 3 per scan). A deal you were alre
 
 Fares come from the [Travelpayouts / Aviasales Data API](https://www.travelpayouts.com/). These are **cached prices** that Aviasales users found in roughly the last 48 hours, not live quotes. Always confirm the price on the booking page.
 
-Without a Travelpayouts token the app uses **made-up sample fares**, so you can try the agent loop straight away.
+Without a Travelpayouts token the app uses **made-up sample fares**, so you can try the agent loop straight away. Sample runs never send notifications.
 
 ## Requirements
 

@@ -62,5 +62,6 @@ console.log(
 );
 
 if (!notify) console.log("Notifications off (--no-notify).");
+else if (isSampleMode()) console.log("Sample fares: no notifications sent.");
 else if (run.alerts.length === 0) console.log("No new deals to notify about.");
 else for (const a of run.alerts) console.log(`Notified (${a.notifier}): ${a.pick.origin} -> ${a.pick.destination} ${a.pick.fare} EUR`);

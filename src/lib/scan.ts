@@ -10,10 +10,11 @@ export async function runScan(
   prefs: Preferences,
   opts: { notify: boolean } = { notify: true },
 ): Promise<AgentRun & { runId: number; alerts: SentAlert[] }> {
+  const sampleMode = isSampleMode();
   const db = await getDb();
   const [{ id: runId }] = await db
     .insert(agentRuns)
-    .values({ status: "running", model: AGENT_MODEL, sampleMode: isSampleMode(), startedAt: new Date() })
+    .values({ status: "running", model: AGENT_MODEL, sampleMode, startedAt: new Date() })
     .returning({ id: agentRuns.id });
 
   let run: AgentRun;
@@ -40,6 +41,6 @@ export async function runScan(
     throw error;
   }
 
-  const alerts = opts.notify ? await sendAlerts(run.result.picks, { renotifyDropPct: prefs.renotifyDropPct, runId }) : [];
+  const alerts = opts.notify && !sampleMode ? await sendAlerts(run.result.picks, { renotifyDropPct: prefs.renotifyDropPct, runId }) : [];
   return { ...run, runId, alerts };
 }
