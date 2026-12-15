@@ -1,36 +1,132 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flight Price Hunter
 
-## Getting Started
+A small AI agent that runs on your Mac, watches flight prices across flexible dates and destinations, and picks out the few trips that are genuinely good deals for you.
 
-First, run the development server:
+It answers questions like:
+
+- "Where can I go cheaply in the next year?"
+- "When is the cheapest time to fly to Lisbon?"
+
+It is a personal, local tool: your preferences, cache and API keys stay on your machine. Clone it and run setup with your own home city and rules.
+
+> **Status:** early. The agent loop works and prints its picks in the terminal. Saving history, notifications and a schedule are next (see [Roadmap](#roadmap)).
+
+## How it works
+
+Each run, the agent (Claude, through the [Vercel AI SDK](https://ai-sdk.dev)) works through a few steps with a small set of tools:
+
+1. **Search anywhere** from each of your origin airports, across the whole search window (12 months by default).
+2. **Look up ground transfers** from your home city to each non-home airport (bus or train cost and time), using web search. Results are cached for 30 days.
+3. **Shortlist** the destinations that are cheapest compared with similar-length trips.
+4. **Open the price calendar** for those routes and filter to the right trip length for the distance.
+5. **Return up to 3 picks**, each with a one-line reason and a booking link, or nothing if nothing is a real deal.
+
+The model decides *what to look at*. Code does all the math: the model never computes or copies a price, and it picks options by id, so a pick can't contain a made-up number or link.
+
+### What counts as a deal
+
+There is no fixed budget. Prices are judged against other trips:
+
+- **Usual price** of a route = the median of its fares across the search window.
+- A fare is a **deal** only if it is both:
+  - in the cheapest 25% of that route's fares, and
+  - cheaper than the median for similar-length trips (short, medium or long haul) from the same airport.
+- Picks are ranked by **effective price**:
+
+  ```
+  effective price = fare + ground transfer cost + stops x 15% of the usual price
+  ```
+
+  So a cheaper fare from an airport 8 hours away by bus, or one with two stops, has to beat the home airport by a real margin.
+
+The percentages, trip lengths and distance tiers are your preferences, set in `npm run setup`.
+
+### Flight data
+
+Fares come from the [Travelpayouts / Aviasales Data API](https://www.travelpayouts.com/). These are **cached prices** that Aviasales users found in roughly the last 48 hours, not live quotes. Always confirm the price on the booking page.
+
+Without a Travelpayouts token the app uses **made-up sample fares**, so you can try the agent loop straight away.
+
+## Requirements
+
+- macOS (data is stored in `~/Library/Application Support`)
+- Node.js 22 or later
+- An [Anthropic API key](https://console.anthropic.com/). Web search must be enabled for your organization in the Console settings; without it, transfer costs fall back to the model's own estimate.
+- Optional: a free Travelpayouts account (API token, and an affiliate marker for booking links)
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <this repo>
+cd flight-price-hunter
+npm install
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Fill in `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Required | What it is |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | yes | Runs the agent and the transfer lookup |
+| `TRAVELPAYOUTS_TOKEN` | no | Real fares. Leave empty to use sample data |
+| `TRAVELPAYOUTS_MARKER` | no | Your affiliate marker, added to booking links |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Then set your preferences once:
 
-## Learn More
+```bash
+npm run setup
+```
 
-To learn more about Next.js, take a look at the following resources:
+It asks for your home city and airport, other airports you'd travel to by bus or train, trip lengths, and deal rules. Run it again any time to change them; your current answers are suggested.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Run the agent:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run agent
+```
 
-## Deploy on Vercel
+It prints every tool call, the picks, and token usage for the run.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Where your data lives
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| File | Contents |
+|---|---|
+| `~/Library/Application Support/flight-price-hunter/preferences.json` | Your preferences from setup |
+| `~/Library/Application Support/flight-price-hunter/transfers.json` | Cached ground transfer costs and times |
+| `.cache/airports.json` (in the project) | Airport list with coordinates, downloaded once |
+
+Nothing personal is stored in the repository.
+
+## Project layout
+
+```
+scripts/
+  setup.ts                 interactive preferences setup
+  run-agent.ts             runs one scan and prints the result
+src/lib/
+  preferences.ts           preferences schema, defaults, load and save
+  pricing.ts               percentiles, effective price, month helpers
+  geo.ts                   airport lookup, great-circle distance, distance tiers
+  transfers.ts             ground transfer lookup with web search and cache
+  travelpayouts/
+    client.ts              Data API client and response validation
+    sample-data.ts         made-up fares for running without a token
+  agent/
+    tools.ts               the agent's tools
+    agent.ts               the agent loop, instructions and output validation
+```
+
+## Roadmap
+
+1. ~~Agent loop with sample data~~
+2. Local SQLite database (Drizzle): store fares, runs and transfers
+3. Price history: judge deals against prices seen over time, not just the current snapshot
+4. Native macOS notifications for new deals, without repeats
+5. Scheduled scans with launchd
+6. Maybe: a menu bar app
+
+## Development
+
+```bash
+npm run typecheck
+```
