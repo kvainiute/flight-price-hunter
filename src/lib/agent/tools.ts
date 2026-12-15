@@ -3,8 +3,9 @@ import { z } from "zod";
 import { distanceKm, tierForDistance } from "../geo";
 import type { Tier, Preferences } from "../preferences";
 import { effectivePrice, median, monthsAhead, nightsBetween, percentile } from "../pricing";
+import { fareKey, getRouteHistory } from "../history";
 import { getGroundTransfer } from "../transfers";
-import { pricesForDates, type Fare } from "../travelpayouts/client";
+import { isSampleMode, pricesForDates, type Fare } from "../travelpayouts/client";
 
 export type TripOption = {
   optionId: string;
@@ -16,6 +17,10 @@ export type TripOption = {
   fare: number;
   stops: number;
   usualPrice: number;
+  usualPriceBasis: "history" | "snapshot";
+  firstSeenPrice: number | null;
+  firstSeenOn: string | null;
+  priceDropPct: number | null;
   tierMedianFare: number;
   transferCost: number;
   transferHours: number;
@@ -125,8 +130,9 @@ export function createTools(prefs: Preferences, now: Date) {
       getPriceCalendar: tool({
         description:
           "All fares for one route across the search window, filtered to the right trip length for its distance tier. " +
-          "Returns the route's usual price and the best options with effective price (fare + ground transfer + stop penalty) " +
-          "and deal flags. Each option has an optionId to use in the final answer.",
+          "Returns the route's usual price (from past observations when there is enough history, otherwise from today's fares), " +
+          "the best options with effective price (fare + ground transfer + stop penalty), deal flags, and how much each " +
+          "option's price dropped since we first saw it. Each option has an optionId to use in the final answer.",
         inputSchema: z.object({ origin: airportCode, destination: airportCode }),
         execute: async ({ origin, destination }) => {
           const [fares, km, medians, transfer] = await Promise.all([
@@ -137,9 +143,21 @@ export function createTools(prefs: Preferences, now: Date) {
           ]);
           if (fares.length === 0 || km === undefined) return { origin, destination, error: "No fares or unknown airport" };
 
+          const history = await getRouteHistory({
+            origin,
+            destination,
+            source: isSampleMode() ? "sample" : "travelpayouts",
+            lookbackDays: prefs.historyLookbackDays,
+            now,
+          });
+          const basis = history.days >= prefs.minHistoryDays ? "history" : "snapshot";
+          const snapshotPrices = fares.map((f) => f.price);
+          const usualPrice = basis === "history" ? history.median : median(snapshotPrices);
+          const dealCutoff =
+            basis === "history" ? history.percentile(prefs.dealPercentile) : percentile(snapshotPrices, prefs.dealPercentile);
+          const today = now.toISOString().slice(0, 10);
+
           const tier = tierForDistance(km, prefs);
-          const usualPrice = median(fares.map((f) => f.price));
-          const dealCutoff = percentile(fares.map((f) => f.price), prefs.dealPercentile);
           const tierMedianFare = medians[tier];
           const { min, max } = prefs.tripNights[tier];
           const rightLength = fares.filter((f) => {
@@ -158,6 +176,8 @@ export function createTools(prefs: Preferences, now: Date) {
               });
               const isRouteDeal = f.price <= dealCutoff;
               const beatsSimilarTrips = f.price < tierMedianFare;
+              const first = history.firstSeen.get(fareKey(f));
+              const seenBefore = first !== undefined && first.on < today;
               return {
                 optionId: `${origin}-${destination}-${f.departDate}-${f.returnDate}-${f.stops}`,
                 origin,
@@ -168,6 +188,10 @@ export function createTools(prefs: Preferences, now: Date) {
                 fare: f.price,
                 stops: f.stops,
                 usualPrice: Math.round(usualPrice),
+                usualPriceBasis: basis,
+                firstSeenPrice: seenBefore ? first.price : null,
+                firstSeenOn: seenBefore ? first.on : null,
+                priceDropPct: seenBefore && f.price < first.price ? Math.round((1 - f.price / first.price) * 100) : null,
                 tierMedianFare: Math.round(tierMedianFare),
                 transferCost: transfer.costEur,
                 transferHours: transfer.hours,
@@ -191,6 +215,8 @@ export function createTools(prefs: Preferences, now: Date) {
             tripNights: { min, max },
             matchedTripLength: rightLength.length > 0,
             usualPrice: Math.round(usualPrice),
+            usualPriceBasis: basis,
+            historyDays: history.days,
             dealCutoffFare: Math.round(dealCutoff),
             fareCount: fares.length,
             options: best.map(({ bookingUrl: _url, ...rest }) => rest),

@@ -20,7 +20,10 @@ for (const call of run.toolCalls) console.log(`  step ${call.step}: ${call.tool}
 console.log(`\nPicks (${run.result.picks.length}):`);
 for (const [i, p] of run.result.picks.entries()) {
   console.log(`\n${i + 1}. ${p.origin} -> ${p.destination}, ${p.departDate} to ${p.returnDate}`);
-  console.log(`   fare ${p.fare} EUR, usual ${p.usualPrice} EUR, effective ${p.effectivePrice} EUR, stops ${p.stops}`);
+  console.log(
+    `   fare ${p.fare} EUR, usual ${p.usualPrice} EUR (${p.usualPriceBasis}), effective ${p.effectivePrice} EUR, stops ${p.stops}`,
+  );
+  if (p.priceDropPct) console.log(`   down ${p.priceDropPct}% from ${p.firstSeenPrice} EUR on ${p.firstSeenOn}`);
   console.log(`   ${p.reason}`);
   console.log(`   ${p.bookingUrl}`);
 }

@@ -18,6 +18,10 @@ export const PickSchema = z.object({
   effectivePrice: z.number(),
   stops: z.number().int(),
   usualPrice: z.number(),
+  usualPriceBasis: z.enum(["history", "snapshot"]),
+  firstSeenPrice: z.number().nullable(),
+  firstSeenOn: z.string().nullable(),
+  priceDropPct: z.number().nullable(),
   reason: z.string(),
   bookingUrl: z.string().url(),
 });
@@ -48,7 +52,9 @@ Rules for picks:
 - Rank by effectivePrice. Prefer the home airport: a non-home origin must save clearly more than its transfer cost, and a long ground trip (several hours) needs a big saving.
 - Fewer stops is better; this is already priced into effectivePrice.
 - At most one pick per destination.
-- Each reason: one plain sentence saying why it is good (for example how far below the usual price it is), and mention the ground transfer when the origin is not the home airport. No em dashes.`;
+- Each reason: one plain sentence saying why it is good (for example how far below the usual price it is), and mention the ground transfer when the origin is not the home airport. No em dashes.
+- If an option has priceDropPct, mention the drop and since when (firstSeenOn), for example "down 18% since 2 Jan".
+- When usualPriceBasis is "snapshot", the route has little history yet: do not call the usual price "usual for this route", say "compared with other dates".`;
 
 export type AgentRun = {
   result: z.infer<typeof RunResultSchema>;
@@ -101,6 +107,10 @@ export async function runAgent(prefs: Preferences, now = new Date()): Promise<Ag
       effectivePrice: option.effectivePrice,
       stops: option.stops,
       usualPrice: option.usualPrice,
+      usualPriceBasis: option.usualPriceBasis,
+      firstSeenPrice: option.firstSeenPrice,
+      firstSeenOn: option.firstSeenOn,
+      priceDropPct: option.priceDropPct,
       reason,
       bookingUrl: option.bookingUrl,
     });
