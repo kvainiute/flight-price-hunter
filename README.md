@@ -9,7 +9,7 @@ It answers questions like:
 
 It is a personal, local tool: your preferences, cache and API keys stay on your machine. Clone it and run setup with your own home city and rules.
 
-> **Status:** early. The agent loop works, prints its picks in the terminal, and saves every fare and run to a local SQLite database. Judging deals by price history, notifications and a schedule are next (see [Roadmap](#roadmap)).
+> **Status:** early. The agent loop works, prints its picks in the terminal, saves every fare and run to a local SQLite database, and judges deals against price history. Notifications and a schedule are next (see [Roadmap](#roadmap)).
 
 ## How it works
 
@@ -27,7 +27,7 @@ The model decides *what to look at*. Code does all the math: the model never com
 
 There is no fixed budget. Prices are judged against other trips:
 
-- **Usual price** of a route = the median of its fares across the search window.
+- **Usual price** of a route = the median of every fare seen for it over the last 90 days, once the route has at least 7 days of history. Before that, the median of today's fares across the search window.
 - A fare is a **deal** only if it is both:
   - in the cheapest 25% of that route's fares, and
   - cheaper than the median for similar-length trips (short, medium or long haul) from the same airport.
@@ -38,8 +38,9 @@ There is no fixed budget. Prices are judged against other trips:
   ```
 
   So a cheaper fare from an airport 8 hours away by bus, or one with two stops, has to beat the home airport by a real margin.
+- **Price drops:** when a fare is cheaper than when it was first seen, the pick says so (for example "down 18% since 2 Jan").
 
-The percentages, trip lengths and distance tiers are your preferences, set in `npm run setup`.
+The percentages, trip lengths, distance tiers and the days of history needed are your preferences, set in `npm run setup`.
 
 ### Flight data
 
@@ -117,6 +118,7 @@ src/lib/
   paths.ts                 where local data is stored
   preferences.ts           preferences schema, defaults, load and save
   observations.ts          saves every fare seen, one row per fare per day
+  history.ts               route price history and first-seen prices
   scan.ts                  runs the agent and logs the run
   pricing.ts               percentiles, effective price, month helpers
   geo.ts                   airport lookup, great-circle distance, distance tiers
@@ -133,7 +135,7 @@ src/lib/
 
 1. ~~Agent loop with sample data~~
 2. ~~Local SQLite database (Drizzle): store fares, runs and transfers~~
-3. Price history: judge deals against prices seen over time, not just the current snapshot
+3. ~~Price history: judge deals against prices seen over time, not just the current snapshot~~
 4. Native macOS notifications for new deals, without repeats
 5. Scheduled scans with launchd
 6. Maybe: a menu bar app
