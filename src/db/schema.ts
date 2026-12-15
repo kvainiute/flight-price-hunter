@@ -60,3 +60,20 @@ export const agentRuns = sqliteTable("agent_runs", {
   picks: text("picks", { mode: "json" }),
   error: text("error"),
 });
+
+export const alertsSent = sqliteTable(
+  "alerts_sent",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    runId: integer("run_id").references(() => agentRuns.id),
+    origin: text("origin").notNull(),
+    destination: text("destination").notNull(),
+    departDate: text("depart_date").notNull(),
+    returnDate: text("return_date").notNull(),
+    stops: integer("stops").notNull(),
+    price: real("price").notNull(),
+    notifier: text("notifier", { enum: ["terminal-notifier", "osascript"] }).notNull(),
+    sentAt: integer("sent_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("alerts_sent_fare_idx").on(t.origin, t.destination, t.departDate, t.returnDate, t.stops)],
+);

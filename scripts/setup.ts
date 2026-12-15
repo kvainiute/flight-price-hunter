@@ -75,6 +75,7 @@ const searchWindowMonths = await askNumber("How many months ahead to search (1-1
 const stopPenaltyPctOfUsual = await askNumber("Penalty per stop, as % of the route's usual price", base.stopPenaltyPctOfUsual);
 const dealPercentile = await askNumber("A deal must be in the cheapest N% of the route's fares. N", base.dealPercentile);
 const minHistoryDays = await askNumber("Days of price history a route needs before it is trusted", base.minHistoryDays);
+const renotifyDropPct = await askNumber("Notify again about a deal when it gets this % cheaper", base.renotifyDropPct);
 const followedDestinations = await askAirports("Destinations to always check (comma separated)", base.followedDestinations, true);
 
 rl.close();
@@ -90,5 +91,6 @@ await savePreferences({
   followedDestinations,
   minHistoryDays,
   historyLookbackDays: base.historyLookbackDays,
+  renotifyDropPct,
 });
 console.log(`\nSaved to ${PREFERENCES_FILE}`);

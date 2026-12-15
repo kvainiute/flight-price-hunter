@@ -23,6 +23,7 @@ export const PreferencesSchema = z.object({
   followedDestinations: z.array(iata),
   minHistoryDays: z.number().int().min(1).default(7),
   historyLookbackDays: z.number().int().min(7).default(90),
+  renotifyDropPct: z.number().min(0).max(100).default(5),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;
 
@@ -39,6 +40,7 @@ export const DEFAULT_PREFERENCES: Omit<Preferences, "homeCity" | "origins"> = {
   followedDestinations: [],
   minHistoryDays: 7,
   historyLookbackDays: 90,
+  renotifyDropPct: 5,
 };
 
 export { PREFERENCES_FILE };
