@@ -13,7 +13,8 @@
     "agent": "tsx scripts/run-agent.ts",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "notify:test": "tsx scripts/test-notification.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
