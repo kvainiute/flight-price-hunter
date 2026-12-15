@@ -14,7 +14,11 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
-    "notify:test": "tsx scripts/test-notification.ts"
+    "notify:test": "tsx scripts/test-notification.ts",
+    "schedule:install": "tsx scripts/schedule.ts install",
+    "schedule:uninstall": "tsx scripts/schedule.ts uninstall",
+    "schedule:status": "tsx scripts/schedule.ts status",
+    "schedule:run-now": "tsx scripts/schedule.ts run-now"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
