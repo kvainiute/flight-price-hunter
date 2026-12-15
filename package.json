@@ -2,28 +2,23 @@
   "name": "flight-price-hunter",
   "version": "0.1.0",
   "private": true,
+  "description": "Local AI agent that watches flight prices and finds genuinely good deals",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "agent": "tsx scripts/run-agent.mts",
-    "setup": "tsx scripts/setup.mts"
+    "setup": "tsx scripts/setup.ts",
+    "agent": "tsx scripts/run-agent.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
     "ai": "^7.1.5",
-    "next": "16.5.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.1",
+    "@types/node": "^24.19.5",
     "tsx": "^4.23.16",
     "typescript": "^5"
   }
