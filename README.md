@@ -9,7 +9,7 @@ It answers questions like:
 
 It is a personal, local tool: your preferences, cache and API keys stay on your machine. Clone it and run setup with your own home city and rules.
 
-> **Status:** early. The agent loop works and prints its picks in the terminal. Saving history, notifications and a schedule are next (see [Roadmap](#roadmap)).
+> **Status:** early. The agent loop works, prints its picks in the terminal, and saves every fare and run to a local SQLite database. Judging deals by price history, notifications and a schedule are next (see [Roadmap](#roadmap)).
 
 ## How it works
 
@@ -92,10 +92,16 @@ It prints every tool call, the picks, and token usage for the run.
 | File | Contents |
 |---|---|
 | `~/Library/Application Support/flight-price-hunter/preferences.json` | Your preferences from setup |
-| `~/Library/Application Support/flight-price-hunter/transfers.json` | Cached ground transfer costs and times |
+| `~/Library/Application Support/flight-price-hunter/data.db` | SQLite database: fares seen, API response cache, ground transfers, run log |
 | `.cache/airports.json` (in the project) | Airport list with coordinates, downloaded once |
 
-Nothing personal is stored in the repository.
+Nothing personal is stored in the repository. The database is created and migrated automatically on first run.
+
+To browse it:
+
+```bash
+npm run db:studio
+```
 
 ## Project layout
 
@@ -103,8 +109,15 @@ Nothing personal is stored in the repository.
 scripts/
   setup.ts                 interactive preferences setup
   run-agent.ts             runs one scan and prints the result
+drizzle/                   SQL migrations (generated)
+src/db/
+  schema.ts                database tables
+  client.ts                opens the database and applies migrations
 src/lib/
+  paths.ts                 where local data is stored
   preferences.ts           preferences schema, defaults, load and save
+  observations.ts          saves every fare seen, one row per fare per day
+  scan.ts                  runs the agent and logs the run
   pricing.ts               percentiles, effective price, month helpers
   geo.ts                   airport lookup, great-circle distance, distance tiers
   transfers.ts             ground transfer lookup with web search and cache
@@ -119,7 +132,7 @@ src/lib/
 ## Roadmap
 
 1. ~~Agent loop with sample data~~
-2. Local SQLite database (Drizzle): store fares, runs and transfers
+2. ~~Local SQLite database (Drizzle): store fares, runs and transfers~~
 3. Price history: judge deals against prices seen over time, not just the current snapshot
 4. Native macOS notifications for new deals, without repeats
 5. Scheduled scans with launchd
@@ -129,6 +142,7 @@ src/lib/
 
 ```bash
 npm run typecheck
+npm run db:generate   # after changing src/db/schema.ts, creates a new migration
 ```
 
 ## License
