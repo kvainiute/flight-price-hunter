@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "agent": "tsx scripts/run-agent.mts",
     "setup": "tsx scripts/setup.mts"
   },
   "dependencies": {
