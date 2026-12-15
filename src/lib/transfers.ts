@@ -10,7 +10,10 @@ const MAX_AGE_MS = 30 * 86_400_000;
 const ResearchSchema = z.object({
   costEur: z.number().min(0).describe("Typical one-way adult fare in EUR, cheapest common option"),
   hours: z.number().min(0).describe("Door-to-terminal time, including getting from the station to the airport"),
-  mode: z.string().describe("For example: bus, train, bus + airport train"),
+  mode: z.string().describe("Two to six words, for example: bus, train, bus + city bus. No operator names or prices."),
+  backedBySearch: z
+    .boolean()
+    .describe("true only if costEur and hours come from search results you read; false if you estimated them yourself"),
 });
 
 export type GroundTransfer = typeof groundTransfers.$inferSelect | {
@@ -26,7 +29,7 @@ export type GroundTransfer = typeof groundTransfers.$inferSelect | {
 const inflight = new Map<string, Promise<GroundTransfer>>();
 
 async function research(fromCity: string, toAirport: string, withWebSearch: boolean) {
-  const { output } = await generateText({
+  const { output, sources } = await generateText({
     model: anthropic("claude-haiku-5-5"),
     tools: withWebSearch ? { web_search: anthropic.tools.webSearch_20260318({ maxUses: 3 }) } : undefined,
     stopWhen: isStepCount(4),
@@ -39,7 +42,8 @@ async function research(fromCity: string, toAirport: string, withWebSearch: bool
         : "Answer from your own knowledge.") +
       " Give the cheapest commonly used option.",
   });
-  return output;
+  const { backedBySearch, ...found } = output;
+  return { found, fromSearch: withWebSearch && backedBySearch && sources.length > 0 };
 }
 
 export async function getGroundTransfer(fromCity: string, homeAirport: string, toAirport: string): Promise<GroundTransfer> {
@@ -65,17 +69,16 @@ export async function getGroundTransfer(fromCity: string, homeAirport: string, t
 }
 
 async function lookUp(fromCity: string, toAirport: string, now: Date): Promise<GroundTransfer> {
-  let found: z.infer<typeof ResearchSchema>;
-  let source: "web-search" | "model-estimate" = "web-search";
+  let result: Awaited<ReturnType<typeof research>>;
   try {
-    found = await research(fromCity, toAirport, true);
+    result = await research(fromCity, toAirport, true);
   } catch (error) {
     console.warn(`[transfers] web search failed for ${fromCity}->${toAirport}, using model estimate:`, (error as Error).message);
-    found = await research(fromCity, toAirport, false);
-    source = "model-estimate";
+    result = await research(fromCity, toAirport, false);
   }
 
-  const row = { fromCity, toAirport, ...found, source, checkedAt: now };
+  const source: "web-search" | "model-estimate" = result.fromSearch ? "web-search" : "model-estimate";
+  const row = { fromCity, toAirport, ...result.found, source, checkedAt: now };
   const db = await getDb();
   await db
     .insert(groundTransfers)
