@@ -12,7 +12,8 @@ if (!process.env.ANTHROPIC_API_KEY) {
 }
 if (isSampleMode()) console.log("No TRAVELPAYOUTS_TOKEN: using made-up sample fares.\n");
 
-const run = await runScan(await loadPreferences());
+const notify = !process.argv.includes("--no-notify");
+const run = await runScan(await loadPreferences(), { notify });
 
 console.log("Tool calls:");
 for (const call of run.toolCalls) console.log(`  step ${call.step}: ${call.tool} ${JSON.stringify(call.input)}`);
@@ -32,3 +33,7 @@ console.log(
   `\nRun #${run.runId}: ${run.steps} steps, ${run.inputTokens} in / ${run.outputTokens} out tokens, ` +
     `stopped by ${run.stoppedBy}, ${(run.durationMs / 1000).toFixed(1)}s`,
 );
+
+if (!notify) console.log("Notifications off (--no-notify).");
+else if (run.alerts.length === 0) console.log("No new deals to notify about.");
+else for (const a of run.alerts) console.log(`Notified (${a.notifier}): ${a.pick.origin} -> ${a.pick.destination} ${a.pick.fare} EUR`);

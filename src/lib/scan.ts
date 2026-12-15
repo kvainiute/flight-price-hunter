@@ -2,18 +2,23 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { agentRuns } from "../db/schema";
 import { AGENT_MODEL, runAgent, type AgentRun } from "./agent/agent";
+import { sendAlerts, type SentAlert } from "./alerts";
 import type { Preferences } from "./preferences";
 import { isSampleMode } from "./travelpayouts/client";
 
-export async function runScan(prefs: Preferences): Promise<AgentRun & { runId: number }> {
+export async function runScan(
+  prefs: Preferences,
+  opts: { notify: boolean } = { notify: true },
+): Promise<AgentRun & { runId: number; alerts: SentAlert[] }> {
   const db = await getDb();
   const [{ id: runId }] = await db
     .insert(agentRuns)
     .values({ status: "running", model: AGENT_MODEL, sampleMode: isSampleMode(), startedAt: new Date() })
     .returning({ id: agentRuns.id });
 
+  let run: AgentRun;
   try {
-    const run = await runAgent(prefs);
+    run = await runAgent(prefs);
     await db
       .update(agentRuns)
       .set({
@@ -27,7 +32,6 @@ export async function runScan(prefs: Preferences): Promise<AgentRun & { runId: n
         picks: run.result.picks,
       })
       .where(eq(agentRuns.id, runId));
-    return { ...run, runId };
   } catch (error) {
     await db
       .update(agentRuns)
@@ -35,4 +39,7 @@ export async function runScan(prefs: Preferences): Promise<AgentRun & { runId: n
       .where(eq(agentRuns.id, runId));
     throw error;
   }
+
+  const alerts = opts.notify ? await sendAlerts(run.result.picks, { renotifyDropPct: prefs.renotifyDropPct, runId }) : [];
+  return { ...run, runId, alerts };
 }
