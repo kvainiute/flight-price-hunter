@@ -21,6 +21,8 @@ export const PreferencesSchema = z.object({
   stopPenaltyPctOfUsual: z.number().min(0).max(100),
   dealPercentile: z.number().min(1).max(50),
   followedDestinations: z.array(iata),
+  minHistoryDays: z.number().int().min(1).default(7),
+  historyLookbackDays: z.number().int().min(7).default(90),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;
 
@@ -35,6 +37,8 @@ export const DEFAULT_PREFERENCES: Omit<Preferences, "homeCity" | "origins"> = {
   stopPenaltyPctOfUsual: 15,
   dealPercentile: 25,
   followedDestinations: [],
+  minHistoryDays: 7,
+  historyLookbackDays: 90,
 };
 
 export { PREFERENCES_FILE };
