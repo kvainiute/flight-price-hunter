@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { distanceKm, tierForDistance } from "../geo";
+import { distanceKm, isExotic, placeName, tierForDistance } from "../geo";
 import type { Tier, Preferences } from "../preferences";
 import { effectivePrice, median, monthsAhead, nightsBetween, percentile } from "../pricing";
 import { fareKey, getRouteHistory } from "../history";
@@ -21,6 +21,7 @@ export type TripOption = {
   firstSeenPrice: number | null;
   firstSeenOn: string | null;
   priceDropPct: number | null;
+  exotic: boolean;
   tierMedianFare: number;
   transferCost: number;
   transferHours: number;
@@ -34,13 +35,18 @@ export type TripOption = {
 
 type DestinationSummary = {
   destination: string;
+  place: string;
   distanceKm: number;
   tier: Tier;
+  exotic: boolean;
   cheapestFare: number;
   stops: number;
   departDate: string;
   returnDate: string;
 };
+
+const MIN_PEER_GROUP = 5;
+const EXOTIC_SHORTLIST = [0, 2, 3, 5];
 
 const airportCode = z.string().length(3).toUpperCase().describe("IATA code, for example LIS");
 
@@ -70,8 +76,10 @@ export function createTools(prefs: Preferences, now: Date) {
           if (km === undefined) continue;
           summaries.push({
             destination: fare.destination,
+            place: await placeName(fare.destination),
             distanceKm: km,
             tier: tierForDistance(km, prefs),
+            exotic: await isExotic(fare.destination),
             cheapestFare: fare.price,
             stops: fare.stops,
             departDate: fare.departDate,
@@ -85,10 +93,11 @@ export function createTools(prefs: Preferences, now: Date) {
     return pending;
   }
 
-  async function tierMedians(origin: string): Promise<Record<Tier, number>> {
-    const summaries = await anywhere(origin);
-    const of = (tier: Tier) => median(summaries.filter((s) => s.tier === tier).map((s) => s.cheapestFare));
-    return { short: of("short"), medium: of("medium"), long: of("long") };
+  // Exotic routes are compared with other exotic routes of the same tier, so a Canary Islands fare cannot sink a Bangkok one.
+  async function similarTripsMedian(origin: string, tier: Tier, exotic: boolean): Promise<number> {
+    const inTier = (await anywhere(origin)).filter((s) => s.tier === tier);
+    const peers = inTier.filter((s) => s.exotic === exotic);
+    return median((peers.length >= MIN_PEER_GROUP ? peers : inTier).map((s) => s.cheapestFare));
   }
 
   const transferFor = (airport: string) => getGroundTransfer(prefs.homeCity.name, prefs.homeCity.airport, airport);
@@ -114,16 +123,24 @@ export function createTools(prefs: Preferences, now: Date) {
           destination: airportCode.optional().describe("Omit to search anywhere"),
         }),
         execute: async ({ origin, destination }) => {
-          const [summaries, medians] = await Promise.all([anywhere(origin), tierMedians(origin)]);
-          return summaries
-            .filter((s) => !destination || s.destination === destination)
-            .map((s) => ({
-              ...s,
-              tierMedianFare: Math.round(medians[s.tier]),
-              pctBelowTierMedian: Math.round((1 - s.cheapestFare / medians[s.tier]) * 100),
-            }))
-            .sort((a, b) => b.pctBelowTierMedian - a.pctBelowTierMedian)
-            .slice(0, 10);
+          const summaries = (await anywhere(origin)).filter((s) => !destination || s.destination === destination);
+          const ranked = (
+            await Promise.all(
+              summaries.map(async (s) => {
+                const tierMedianFare = await similarTripsMedian(origin, s.tier, s.exotic);
+                return {
+                  ...s,
+                  tierMedianFare: Math.round(tierMedianFare),
+                  pctBelowTierMedian: Math.round((1 - s.cheapestFare / tierMedianFare) * 100),
+                };
+              }),
+            )
+          ).sort((a, b) => b.pctBelowTierMedian - a.pctBelowTierMedian);
+          const top = ranked.slice(0, 10);
+          const extraExotic = ranked
+            .filter((s) => s.exotic && !top.includes(s))
+            .slice(0, Math.max(0, EXOTIC_SHORTLIST[prefs.exoticness] - top.filter((s) => s.exotic).length));
+          return [...top, ...extraExotic];
         },
       }),
 
@@ -135,10 +152,11 @@ export function createTools(prefs: Preferences, now: Date) {
           "option's price dropped since we first saw it. Each option has an optionId to use in the final answer.",
         inputSchema: z.object({ origin: airportCode, destination: airportCode }),
         execute: async ({ origin, destination }) => {
-          const [fares, km, medians, transfer] = await Promise.all([
+          const [fares, km, exotic, place, transfer] = await Promise.all([
             faresForWindow(origin, destination),
             distanceKm(origin, destination),
-            tierMedians(origin),
+            isExotic(destination),
+            placeName(destination),
             transferFor(origin),
           ]);
           if (fares.length === 0 || km === undefined) return { origin, destination, error: "No fares or unknown airport" };
@@ -158,7 +176,7 @@ export function createTools(prefs: Preferences, now: Date) {
           const today = now.toISOString().slice(0, 10);
 
           const tier = tierForDistance(km, prefs);
-          const tierMedianFare = medians[tier];
+          const tierMedianFare = await similarTripsMedian(origin, tier, exotic);
           const { min, max } = prefs.tripNights[tier];
           const rightLength = fares.filter((f) => {
             const nights = nightsBetween(f.departDate, f.returnDate);
@@ -192,6 +210,7 @@ export function createTools(prefs: Preferences, now: Date) {
                 firstSeenPrice: seenBefore ? first.price : null,
                 firstSeenOn: seenBefore ? first.on : null,
                 priceDropPct: seenBefore && f.price < first.price ? Math.round((1 - f.price / first.price) * 100) : null,
+                exotic,
                 tierMedianFare: Math.round(tierMedianFare),
                 transferCost: transfer.costEur,
                 transferHours: transfer.hours,
@@ -210,8 +229,10 @@ export function createTools(prefs: Preferences, now: Date) {
           return {
             origin,
             destination,
+            place,
             distanceKm: km,
             tier,
+            exotic,
             tripNights: { min, max },
             matchedTripLength: rightLength.length > 0,
             usualPrice: Math.round(usualPrice),
