@@ -31,7 +31,7 @@ There is no fixed budget. Prices are judged against other trips:
 - **Usual price** of a route = the median of every fare seen for it over the last 90 days, once the route has at least 7 days of history. Before that, the median of today's fares across the search window.
 - A fare is a **deal** only if it is both:
   - in the cheapest 25% of that route's fares, and
-  - cheaper than the median for similar-length trips (short, medium or long haul) from the same airport.
+  - cheaper than the median for similar trips from the same airport: same distance tier (short, medium or long haul), and destinations outside Europe are compared with each other.
 - Picks are ranked by **effective price**:
 
   ```
@@ -40,8 +40,18 @@ There is no fixed budget. Prices are judged against other trips:
 
   So a cheaper fare from an airport 8 hours away by bus, or one with two stops, has to beat the home airport by a real margin.
 - **Price drops:** when a fare is cheaper than when it was first seen, the pick says so (for example "down 18% since 2 Jan").
+- **Exoticness** (0 to 3) makes room for destinations outside Europe, since cheap European city breaks otherwise win every time:
 
-The percentages, trip lengths, distance tiers and the days of history needed are your preferences, set in `npm run setup`.
+  | Level | Effect |
+  |---|---|
+  | 0 | No preference |
+  | 1 | A few exotic routes are always checked |
+  | 2 | One of the 3 picks is kept for an exotic deal, when there is one |
+  | 3 | Two of the 3 picks are kept for exotic deals |
+
+  An exotic pick still has to pass the same deal rules.
+
+The percentages, trip lengths, distance tiers, exoticness and the days of history needed are your preferences, set in `npm run setup`.
 
 ### Notifications
 
@@ -163,7 +173,7 @@ src/lib/
   notifier.ts              macOS notifications (terminal-notifier or built-in)
   schedule.ts              launchd job definition and launchctl helpers
   pricing.ts               percentiles, effective price, month helpers
-  geo.ts                   airport lookup, great-circle distance, distance tiers
+  geo.ts                   airports, place names, distance tiers, inside or outside Europe
   transfers.ts             ground transfer lookup with web search and cache
   travelpayouts/
     client.ts              Data API client and response validation
